@@ -92,7 +92,7 @@ window.__pewSetDealThumb=function(src){var img=document.getElementById('deal-thu
         </div>
       </div>
       <button class="deal" id="deal" aria-haspopup="dialog">
-        <div class="deal-copy"><img class="deal-thumb" id="deal-thumb" alt="" hidden><span class="store-hours">WEEKDAYS 7 AM–12 AM · SUNDAY 8 AM–12 AM</span><span class="eyebrow">DEAL OF THE DAY</span><h1 id="deal-title"></h1><p id="deal-summary"></p><span class="detail-hint">See the full deal <span aria-hidden="true">↗</span></span></div>
+        <div class="deal-copy"><img class="deal-thumb" id="deal-thumb" alt="" hidden><span class="store-hours">OPEN DAILY 6 AM–12 AM</span><span class="eyebrow">DEAL OF THE DAY</span><h1 id="deal-title"></h1><p id="deal-summary"></p><span class="detail-hint">See the full deal <span aria-hidden="true">↗</span></span></div>
       </button>
     </section>
     <div id="carousels"></div>
@@ -300,6 +300,11 @@ const DEAL_API='https://pew-deal.celyum909.workers.dev';
 (function(){
   if(!DEAL_API)return;
   const base=DEAL_API.replace(/\/+$/,'');
+  // store hours: the manager app can change the line under the logo (manager app → Hours)
+  fetch(base+'/hours',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(h=>{
+    const el=document.querySelector('.store-hours');
+    if(el&&h&&h.text)el.textContent=h.text;
+  }).catch(()=>{});
   const deal=window.__PEW_CONTENT__&&window.__PEW_CONTENT__.deal;
   if(!deal)return;
   fetch(base+'/deal',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
