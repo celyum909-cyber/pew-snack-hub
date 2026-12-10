@@ -73,6 +73,7 @@ h2.grp{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--
 .msg{max-width:640px;margin:0 auto 8px;font-size:13px;color:var(--dim);min-height:18px}.msg.ok{color:var(--ok)}.msg.bad{color:#ff7a80}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0));background:#0f3d1f;color:#b6f5c8;border:1px solid #1f7a3d;border-radius:12px;padding:12px 16px;font-size:14px;font-weight:700;z-index:99;max-width:90%}
 
+.hrs{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px}.hrs .field{margin-top:0}.hrs-row{display:flex;gap:8px;margin-top:10px}.hrs-row .btn{flex:1;padding:12px}.hrs-msg{font-size:13px;min-height:18px;margin-top:8px;color:var(--dim)}.hrs-msg.ok{color:var(--ok)}.hrs-msg.bad{color:#ff7a80}
 .tabs{display:flex;gap:8px;margin:0 0 14px}.tabs button{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:800;font-size:14px;cursor:pointer;color:var(--dim)}.tabs button.on{background:var(--red);border-color:var(--red);color:#fff}
 .vrow .thumb{width:76px;height:52px}.vbtns{display:flex;gap:6px}.vbtns button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-size:16px;cursor:pointer}.vbtns button:disabled{opacity:.3}
 .vprev{width:100%;max-height:300px;border-radius:14px;background:#000;display:block}
@@ -128,6 +129,11 @@ h2.grp{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--
   <div class="links"><a href="https://celyum909-cyber.github.io/pew-snack-hub/" target="_blank" rel="noopener">View the app</a><a href="https://celyum909-cyber.github.io/pew-snack-hub/owner.html" target="_blank" rel="noopener">Deal of the Day</a><button id="logout" type="button">Log out</button></div>
   <div class="tabs"><button type="button" id="tabP" class="on">Products</button><button type="button" id="tabV">Videos</button><button type="button" id="tabS">Stats</button><button type="button" id="tabC">Comments</button></div>
   <div id="pane-p">
+  <div class="hrs">
+    <label class="field">Store hours (shown under the logo)<input id="hrsText" maxlength="60" placeholder="OPEN DAILY 6 AM–12 AM" autocomplete="off"></label>
+    <div class="hrs-row"><button class="btn btn-red" id="hrsSave" type="button">Save hours</button></div>
+    <div class="hrs-msg" id="hrsMsg" role="status" aria-live="polite"></div>
+  </div>
   <input class="search" id="search" type="search" placeholder="Search products" aria-label="Search products">
   <div id="list"><div class="loading">Loading products...</div></div>
   </div>
@@ -221,6 +227,7 @@ async function start(p,r){
   pw=p;role=r;
   $('gate').hidden=true;$('app').hidden=false;
   $('role').textContent='Manager';
+  loadHours();
   loadComments(true);setInterval(function(){if(!document.hidden)loadComments(true)},60000);
   try{
     var res=await Promise.all([fetch('catalog.json').then(function(x){return x.json()}),fetch(API+'/products',{cache:'no-store'}).then(function(x){return x.json()})]);
@@ -522,6 +529,26 @@ function cCard(f){
   d.addEventListener('click',function(){if(d.dataset.arm){d.disabled=true;cPost(f.id,{delete:true})}else{d.dataset.arm='1';d.textContent='Tap again to delete';setTimeout(function(){delete d.dataset.arm;d.textContent='Delete'},3000)}});
   a.append(r,d);c.append(a);return c;
 }
+var HRS_DEFAULT='OPEN DAILY 6 AM–12 AM';
+function hrsMsg(t,k){var m=$('hrsMsg');m.textContent=t||'';m.className='hrs-msg'+(k?' '+k:'')}
+async function loadHours(){
+  try{var r=await fetch(API+'/hours',{cache:'no-store'});var j=r.ok?await r.json():{};$('hrsText').value=(j&&j.text)||HRS_DEFAULT}
+  catch(e){$('hrsText').value=HRS_DEFAULT}
+}
+$('hrsSave').addEventListener('click',async function(){
+  var b=$('hrsSave'),t=$('hrsText').value.trim();
+  if(!t){hrsMsg('Type the hours first.','bad');$('hrsText').focus();return}
+  b.disabled=true;b.textContent='Saving…';hrsMsg('');
+  try{
+    var r=await fetch(API+'/hours',{method:'POST',headers:{'X-Admin-Password':pw,'Content-Type':'application/json'},body:JSON.stringify({text:t})});
+    if(r.status===401){clearPw();location.reload();return}
+    if(r.status===404||r.status===405)throw new Error('Hours need the server update. Run deploy-worker.bat on your computer.');
+    var j={};try{j=await r.json()}catch(e){}
+    if(!r.ok)throw new Error(j.error||('Save failed ('+r.status+')'));
+    $('hrsText').value=j.text||t;hrsMsg('Saved. The app shows the new hours now.','ok');
+  }catch(e){hrsMsg(e.message||"Couldn't save. Try again.",'bad')}
+  b.disabled=false;b.textContent='Save hours';
+});
 async function loadComments(quiet){
   var box=$('clist');
   try{
